@@ -1,0 +1,16 @@
+{
+  "name": "aurral-audiomuse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AudioMuse-AI sonic analysis plugin for Aurral.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "check": "node scripts/check-manifest.js",
+    "package": "node scripts/package.js"
+  }
+}

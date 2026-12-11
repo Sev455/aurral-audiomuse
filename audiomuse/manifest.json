@@ -1,0 +1,64 @@
+{
+  "id": "audiomuse",
+  "name": "AudioMuse-AI",
+  "version": "0.1.0",
+  "api": 1,
+  "description": "Sonic analysis from your AudioMuse-AI server: song radio that sounds alike, sonic playlists from any song, and each song's tempo, key, energy and mood.",
+  "repository": "https://github.com/Sev455/aurral-audiomuse",
+  "uses": [
+    "Your AudioMuse-AI server",
+    "Your Library through Aurral's API, to match songs"
+  ],
+  "settings": [
+    {
+      "key": "url",
+      "label": "AudioMuse-AI URL",
+      "type": "text",
+      "required": true,
+      "placeholder": "http://192.168.1.20:8000",
+      "help": "The address of AudioMuse-AI's web app (the Flask container)."
+    },
+    {
+      "key": "apiToken",
+      "label": "API token",
+      "type": "password",
+      "help": "AudioMuse-AI's API_TOKEN. Leave empty only when AudioMuse-AI runs with authentication off."
+    },
+    {
+      "key": "server",
+      "label": "Media server in AudioMuse-AI",
+      "type": "text",
+      "help": "Only when AudioMuse-AI analyses more than one media server: that server's name. Leave empty for its default server."
+    },
+    {
+      "key": "playlistSize",
+      "label": "Songs per sonic playlist",
+      "type": "number",
+      "placeholder": "25",
+      "help": "From 5 to 100. Empty means 25."
+    },
+    {
+      "key": "ignoreMood",
+      "label": "Match sound only, not mood",
+      "type": "boolean",
+      "help": "Off: AudioMuse-AI also keeps the mood close (happy, sad, relaxed, party). On: only the sound decides."
+    },
+    {
+      "key": "analyzeDownloads",
+      "label": "Analyze new downloads",
+      "type": "boolean",
+      "help": "Asks AudioMuse-AI to analyze its recent albums after Aurral files new downloads, at most every 6 hours. Your media server has to have scanned the new files first."
+    }
+  ],
+  "test": true,
+  "actions": [
+    { "id": "analysis", "label": "Sonic analysis", "target": "track" },
+    { "id": "playlist", "label": "Sonic playlist from song", "target": "track", "background": true }
+  ],
+  "events": ["download.finished"],
+  "downloadSource": null,
+  "importList": null,
+  "radio": true,
+  "schedule": "6h",
+  "apiAccess": true
+}
