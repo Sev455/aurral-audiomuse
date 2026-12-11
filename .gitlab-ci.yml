@@ -1,0 +1,114 @@
+# Release pipeline for the AudioMuse-AI plugin for Aurral (GitLab CE).
+#
+# Runs only for semver tags: v1.2.3 or v1.2.3-rc.1. Each tag goes through
+#
+#   check    npm run check (manifest vs index.js) and a syntax check of every file
+#   test     npm test
+#   build    tag == package.json == manifest.json version, npm run package, then
+#            unpack the zip outside the repo and load the plugin from it, the way
+#            Aurral will, and write a sha256 checksum
+#   publish  upload the zip and checksum to this project's generic package registry
+#   release  create the GitLab Release for the tag, linking both files
+#
+# Everything here is GitLab CE: CI_JOB_TOKEN, the generic package registry and
+# release-cli. The project needs the Package registry turned on
+# (Settings > General > Visibility, project features, permissions).
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
+
+stages:
+  - check
+  - test
+  - build
+  - publish
+  - release
+
+variables:
+  # Aurral itself runs on Node 26; the plugin supports Node 22 and newer.
+  NODE_IMAGE: "node:26-alpine"
+  RELEASE_CLI_IMAGE: "registry.gitlab.com/gitlab-org/release-cli:latest"
+  PACKAGE_NAME: "aurral-audiomuse"
+  PACKAGE_URL_BASE: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${PACKAGE_NAME}"
+
+.node:
+  image: $NODE_IMAGE
+  before_script:
+    - node --version
+    # The plugin has no dependencies today. If it ever gets some, commit the lockfile.
+    - if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; fi
+
+check:
+  extends: .node
+  stage: check
+  script:
+    - npm run check
+    - find audiomuse scripts test ci -name '*.js' -o -name '*.mjs' | xargs -n1 node --check
+
+test:
+  extends: .node
+  stage: test
+  script:
+    - npm test
+
+build:
+  extends: .node
+  stage: build
+  script:
+    - node ci/release-version.mjs > release.env
+    - cat release.env
+    - set -a && . ./release.env && set +a
+    - npm run package
+    - test -f "dist/$PLUGIN_ZIP"
+    - node ci/verify-zip.mjs "dist/$PLUGIN_ZIP"
+    - (cd dist && sha256sum "$PLUGIN_ZIP" > "$PLUGIN_ZIP.sha256" && cat "$PLUGIN_ZIP.sha256")
+    - node ci/release-notes.mjs > dist/release-notes.md
+  artifacts:
+    name: "${PACKAGE_NAME}-${CI_COMMIT_TAG}"
+    paths:
+      - dist/*.zip
+      - dist/*.sha256
+      - dist/release-notes.md
+    reports:
+      dotenv: release.env
+    expire_in: 1 year
+
+publish:
+  stage: publish
+  image: curlimages/curl:latest
+  needs:
+    - job: build
+      artifacts: true
+  script:
+    - |
+      for FILE in "$PLUGIN_ZIP" "$PLUGIN_ZIP.sha256"; do
+        curl --fail-with-body --silent --show-error \
+          --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+          --upload-file "dist/$FILE" \
+          "$PACKAGE_URL_BASE/$PLUGIN_VERSION/$FILE"
+        echo
+      done
+
+release:
+  stage: release
+  image: $RELEASE_CLI_IMAGE
+  needs:
+    - job: build
+      artifacts: true
+    - job: publish
+  script:
+    - echo "Creating release $CI_COMMIT_TAG with $PLUGIN_ZIP"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: "AudioMuse-AI plugin $PLUGIN_VERSION"
+    description: "./dist/release-notes.md"
+    assets:
+      links:
+        - name: "$PLUGIN_ZIP"
+          url: "$PACKAGE_URL_BASE/$PLUGIN_VERSION/$PLUGIN_ZIP"
+          filepath: "/$PLUGIN_ZIP"
+          link_type: package
+        - name: "$PLUGIN_ZIP.sha256"
+          url: "$PACKAGE_URL_BASE/$PLUGIN_VERSION/$PLUGIN_ZIP.sha256"
+          link_type: other
