@@ -136,6 +136,14 @@ Releases use semver tags (`v0.1.0`). To cut one: bump `version` in both `package
 `dist/aurral-audiomuse-X.Y.Z.zip` to the release. Aurral installs the first `.zip` asset of the
 latest release.
 
+### GitLab CI
+
+`.gitlab-ci.yml` does those steps on every `vX.Y.Z` tag pushed to a GitLab CE project: check,
+test, package, verify the zip loads, upload the zip and its `.sha256` to the project's package
+registry, and create the GitLab Release with both linked. The tag has to match the version in
+`package.json` and `manifest.json`, or the build stops. Turn on the project's Package registry
+before the first tag. The helpers live in `ci/`.
+
 ## License
 
 MIT. AudioMuse-AI is AGPL-3.0 and Aurral is MIT; this plugin contains no code from either and
